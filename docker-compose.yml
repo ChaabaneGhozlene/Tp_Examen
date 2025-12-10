@@ -1,0 +1,143 @@
+version: '3.9'
+
+services:
+  mysql:
+    image: mysql:8.1
+    container_name: mysql
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: admin
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - credit-network
+
+  camunda:
+    image: camunda/camunda-bpm-platform:run-latest
+    container_name: camunda
+    ports:
+      - "8088:8080"
+    volumes:
+      - ./bpmn:/camunda/configuration/resources
+    networks:
+      - credit-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/engine-rest/engine"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  orchestrator:
+    build: ./camunda-orchestrator
+    container_name: orchestrator
+    ports:
+      - "8087:8087"
+    depends_on:
+      camunda:
+        condition: service_healthy
+      client-service:
+        condition: service_started
+      bareme-service:
+        condition: service_started
+      dossier-service:
+        condition: service_started
+      blacklist-service:
+        condition: service_started
+      scoring-service:
+        condition: service_started
+      decision-service:
+        condition: service_started
+    networks:
+      - credit-network
+
+  client-service:
+    build: ./client-service
+    container_name: client-service
+    ports:
+      - "8081:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/examen_tp_client?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: admin
+    depends_on:
+      - mysql
+    networks:
+      - credit-network
+
+  bareme-service:
+    build: ./bareme-service
+    container_name: bareme-service
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/examen_tp_bareme?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: admin
+    depends_on:
+      - mysql
+    networks:
+      - credit-network
+
+  dossier-service:
+    build: ./dossier-service
+    container_name: dossier-service
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/examen_tp_dossier?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: admin
+    depends_on:
+      - mysql
+    networks:
+      - credit-network
+
+  blacklist-service:
+    build: ./blacklist-service
+    container_name: blacklist-service
+    ports:
+      - "8084:8084"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/examen_tp_blacklist?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: admin
+    depends_on:
+      - mysql
+    networks:
+      - credit-network
+
+  scoring-service:
+    build: ./scoring-service
+    container_name: scoring-service
+    ports:
+      - "8085:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/examen_tp_scores?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: admin
+    depends_on:
+      - mysql
+    networks:
+      - credit-network
+
+  decision-service:
+    build: ./decision-service
+    container_name: decision-service
+    ports:
+      - "8086:8086"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/examen_tp_decision?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: admin
+    depends_on:
+      - mysql
+    networks:
+      - credit-network
+
+networks:
+  credit-network:
+    driver: bridge
+
+volumes:
+  mysql_data:

@@ -1,0 +1,36 @@
+server:
+  port: 8087
+
+spring:
+  application:
+    name: camunda-orchestrator
+
+# Configuration Camunda
+camunda:
+  bpm:
+    client:
+      base-url: http://camunda:8080/engine-rest
+      worker-id: orchestrator-worker
+      async-response-timeout: 10000
+
+# URLs des 6 microservices
+services:
+  client-service:
+    url: http://client-service:8080
+  bareme-service:
+    url: http://bareme-service:8082
+  dossier-service:
+    url: http://dossier-service:8083
+  blacklist-service:
+    url: http://blacklist-service:8084
+  scoring-service:
+    url: http://scoring-service:8080
+  decision-service:
+    url: http://decision-service:8086
+
+# Logging
+logging:
+  level:
+    root: INFO
+    com.examen.orchestrator: DEBUG
+    org.camunda: INFO

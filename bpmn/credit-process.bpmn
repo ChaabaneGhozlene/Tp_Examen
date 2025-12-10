@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+    id="Definitions_1"
+    targetNamespace="http://bpmn.io/schema/bpmn"
+>
+
+
+  
+  <bpmn:process id="CreditProcess" name="Processus Octroi de Crédit" isExecutable="true" camunda:historyTimeToLive="180">
+    
+    <!-- Event Start -->
+    <bpmn:startEvent id="StartEvent" name="Début">
+      <bpmn:outgoing>Flow_to_client</bpmn:outgoing>
+    </bpmn:startEvent>
+    
+    <!-- Phase 1: Simulation et Demande -->
+    
+    <!-- Task 1: Récupérer ou créer client -->
+    <bpmn:serviceTask id="Task_GetOrCreateClient" name="Récupérer/Créer Client" 
+                      camunda:type="external" 
+                      camunda:topic="get-or-create-client">
+      <bpmn:incoming>Flow_to_client</bpmn:incoming>
+      <bpmn:outgoing>Flow_to_bareme</bpmn:outgoing>
+    </bpmn:serviceTask>
+    
+    <!-- Task 2: Sélectionner barème -->
+    <bpmn:serviceTask id="Task_SelectBareme" name="Sélectionner Barème" 
+                      camunda:type="external" 
+                      camunda:topic="select-bareme">
+      <bpmn:incoming>Flow_to_bareme</bpmn:incoming>
+      <bpmn:outgoing>Flow_to_dossier</bpmn:outgoing>
+    </bpmn:serviceTask>
+    
+    <!-- Task 3: Créer dossier de crédit -->
+    <bpmn:serviceTask id="Task_CreateDossier" name="Créer Dossier et Simuler" 
+                      camunda:type="external" 
+                      camunda:topic="create-dossier">
+      <bpmn:incoming>Flow_to_dossier</bpmn:incoming>
+      <bpmn:outgoing>Flow_to_blacklist</bpmn:outgoing>
+    </bpmn:serviceTask>
+    
+    <!-- Phase 2: Scoring -->
+    
+    <!-- Task 4: Vérifier blacklist -->
+    <bpmn:serviceTask id="Task_CheckBlacklist" name="Vérifier Blacklist BCT" 
+                      camunda:type="external" 
+                      camunda:topic="check-blacklist">
+      <bpmn:incoming>Flow_to_blacklist</bpmn:incoming>
+      <bpmn:outgoing>Flow_to_gateway</bpmn:outgoing>
+    </bpmn:serviceTask>
+    
+    <!-- Gateway: Client dans blacklist? -->
+    <bpmn:exclusiveGateway id="Gateway_Blacklist" name="Client en blacklist?">
+      <bpmn:incoming>Flow_to_gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_in_blacklist</bpmn:outgoing>
+      <bpmn:outgoing>Flow_not_in_blacklist</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    
+    <!-- Task 5a: Score = 0 si blacklist -->
+    <bpmn:serviceTask id="Task_ScoreZero" name="Score = 0 (Blacklist)" 
+                      camunda:type="external" 
+                      camunda:topic="score-zero">
+      <bpmn:incoming>Flow_in_blacklist</bpmn:incoming>
+      <bpmn:outgoing>Flow_to_decision_from_zero</bpmn:outgoing>
+    </bpmn:serviceTask>
+    
+    <!-- Task 5b: Calculer score -->
+    <bpmn:serviceTask id="Task_CalculateScore" name="Calculer Score" 
+                      camunda:type="external" 
+                      camunda:topic="calculate-score">
+      <bpmn:incoming>Flow_not_in_blacklist</bpmn:incoming>
+      <bpmn:outgoing>Flow_to_merge</bpmn:outgoing>
+    </bpmn:serviceTask>
+    
+    <!-- Gateway: Merge flows -->
+    <bpmn:exclusiveGateway id="Gateway_Merge">
+      <bpmn:incoming>Flow_to_decision_from_zero</bpmn:incoming>
+      <bpmn:incoming>Flow_to_merge</bpmn:incoming>
+      <bpmn:outgoing>Flow_to_decision</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    
+    <!-- Phase 3: Décision -->
+    
+    <!-- Task 6: Prendre décision -->
+    <bpmn:serviceTask id="Task_MakeDecision" name="Prendre Décision" 
+                      camunda:type="external" 
+                      camunda:topic="make-decision">
+      <bpmn:incoming>Flow_to_decision</bpmn:incoming>
+      <bpmn:outgoing>Flow_to_end</bpmn:outgoing>
+    </bpmn:serviceTask>
+    
+    <!-- Event End -->
+    <bpmn:endEvent id="EndEvent" name="Fin">
+      <bpmn:incoming>Flow_to_end</bpmn:incoming>
+    </bpmn:endEvent>
+    
+    <!-- Sequence Flows -->
+    <bpmn:sequenceFlow id="Flow_to_client" sourceRef="StartEvent" targetRef="Task_GetOrCreateClient" />
+    <bpmn:sequenceFlow id="Flow_to_bareme" sourceRef="Task_GetOrCreateClient" targetRef="Task_SelectBareme" />
+    <bpmn:sequenceFlow id="Flow_to_dossier" sourceRef="Task_SelectBareme" targetRef="Task_CreateDossier" />
+    <bpmn:sequenceFlow id="Flow_to_blacklist" sourceRef="Task_CreateDossier" targetRef="Task_CheckBlacklist" />
+    <bpmn:sequenceFlow id="Flow_to_gateway" sourceRef="Task_CheckBlacklist" targetRef="Gateway_Blacklist" />
+    
+    <bpmn:sequenceFlow id="Flow_in_blacklist" name="Oui" sourceRef="Gateway_Blacklist" targetRef="Task_ScoreZero">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${inBlacklist == true}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    
+    <bpmn:sequenceFlow id="Flow_not_in_blacklist" name="Non" sourceRef="Gateway_Blacklist" targetRef="Task_CalculateScore">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${inBlacklist == false}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    
+    <bpmn:sequenceFlow id="Flow_to_decision_from_zero" sourceRef="Task_ScoreZero" targetRef="Gateway_Merge" />
+    <bpmn:sequenceFlow id="Flow_to_merge" sourceRef="Task_CalculateScore" targetRef="Gateway_Merge" />
+    <bpmn:sequenceFlow id="Flow_to_decision" sourceRef="Gateway_Merge" targetRef="Task_MakeDecision" />
+    <bpmn:sequenceFlow id="Flow_to_end" sourceRef="Task_MakeDecision" targetRef="EndEvent" />
+    
+  </bpmn:process>
+  
+  <!-- Diagram (positioning visuel) -->
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="CreditProcess">
+      <bpmndi:BPMNShape id="_BPMNShape_StartEvent" bpmnElement="StartEvent">
+        <dc:Bounds x="152" y="102" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_GetOrCreateClient_di" bpmnElement="Task_GetOrCreateClient">
+        <dc:Bounds x="240" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SelectBareme_di" bpmnElement="Task_SelectBareme">
+        <dc:Bounds x="390" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CreateDossier_di" bpmnElement="Task_CreateDossier">
+        <dc:Bounds x="540" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CheckBlacklist_di" bpmnElement="Task_CheckBlacklist">
+        <dc:Bounds x="690" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Blacklist_di" bpmnElement="Gateway_Blacklist" isMarkerVisible="true">
+        <dc:Bounds x="840" y="95" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ScoreZero_di" bpmnElement="Task_ScoreZero">
+        <dc:Bounds x="940" y="30" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CalculateScore_di" bpmnElement="Task_CalculateScore">
+        <dc:Bounds x="940" y="150" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Merge_di" bpmnElement="Gateway_Merge" isMarkerVisible="true">
+        <dc:Bounds x="1090" y="95" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_MakeDecision_di" bpmnElement="Task_MakeDecision">
+        <dc:Bounds x="1190" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_di" bpmnElement="EndEvent">
+        <dc:Bounds x="1340" y="102" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  
+</bpmn:definitions>
