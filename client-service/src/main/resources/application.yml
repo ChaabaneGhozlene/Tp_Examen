@@ -17,12 +17,8 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
         format_sql: true
 
-eureka:
-    client:
-      enabled: false
-      register-with-eureka: false
-      fetch-registry: false
 
 
 server:
   port: 8081
+

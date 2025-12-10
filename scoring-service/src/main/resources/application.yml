@@ -3,7 +3,8 @@ spring:
     name: scoring-service
 
   datasource:
-    url: jdbc:mysql://localhost:3306/examen_tp_scores?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
+    # ✅ CORRIGÉ: localhost → mysql pour Docker
+    url: jdbc:mysql://mysql:3306/examen_tp_scores?createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC
     username: root
     password: admin
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -16,7 +17,6 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
         format_sql: true
-
 
 server:
   port: 8085

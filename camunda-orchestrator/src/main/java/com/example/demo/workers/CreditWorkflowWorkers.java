@@ -16,9 +16,6 @@ import jakarta.annotation.PostConstruct;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Workers Camunda pour orchestrer le workflow d'octroi de crédit
- */
 @Component
 public class CreditWorkflowWorkers {
 
@@ -28,8 +25,7 @@ public class CreditWorkflowWorkers {
     private final WebClient webClient;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    // URLs des 6 microservices
-    @Value("${services.client-service.url:http://client-service:8080}")
+    @Value("${services.client-service.url:http://client-service:8081}")
     private String clientServiceUrl;
 
     @Value("${services.bareme-service.url:http://bareme-service:8082}")
@@ -41,7 +37,7 @@ public class CreditWorkflowWorkers {
     @Value("${services.blacklist-service.url:http://blacklist-service:8084}")
     private String blacklistServiceUrl;
 
-    @Value("${services.scoring-service.url:http://scoring-service:8080}")
+    @Value("${services.scoring-service.url:http://scoring-service:8085}")
     private String scoringServiceUrl;
 
     @Value("${services.decision-service.url:http://decision-service:8086}")
@@ -108,26 +104,32 @@ public class CreditWorkflowWorkers {
     private void handleGetOrCreateClient(ExternalTask externalTask, ExternalTaskService externalTaskService) {
         try {
             log.info("WORKER 1: Récupérer/Créer Client");
-        
-        // Essayer plusieurs noms de variables
-        String cin = (String) externalTask.getVariable("clientCin");
-        if (cin == null) {
-            cin = (String) externalTask.getVariable("cin");
-        }
-        
-        // Debug: afficher toutes les variables
-        log.info("→ Toutes les variables: {}", externalTask.getAllVariables());
-        log.info("→ CIN du client: {}", cin);
-        
-        if (cin == null || cin.isEmpty()) {
-            throw new RuntimeException("CIN est null ou vide");
-        }
+            
+            // Essayer plusieurs noms de variables possibles
+            String cin = null;
+            Map<String, Object> allVars = externalTask.getAllVariables();
+            log.info("→ Toutes les variables: {}", allVars);
+            
+            // Chercher le CIN dans différentes variables possibles
+            if (allVars.containsKey("clientCin")) {
+                cin = String.valueOf(allVars.get("clientCin"));
+            } else if (allVars.containsKey("cin")) {
+                cin = String.valueOf(allVars.get("cin"));
+            }
+            
+            log.info("→ CIN du client: {}", cin);
+            
+            if (cin == null || cin.equals("null") || cin.isEmpty()) {
+                throw new RuntimeException("CIN est null ou vide. Variables disponibles: " + allVars.keySet());
+            }
 
+            // Appel au service client
             String clientJson = webClient.get()
                     .uri(clientServiceUrl + "/clients/" + cin)
                     .retrieve()
                     .onStatus(status -> status.is4xxClientError() || status.is5xxServerError(),
-                            response -> Mono.error(new RuntimeException("Client service error")))
+                            response -> response.bodyToMono(String.class)
+                                .flatMap(body -> Mono.error(new RuntimeException("Client service error: " + body))))
                     .bodyToMono(String.class)
                     .block();
 
@@ -140,7 +142,7 @@ public class CreditWorkflowWorkers {
             variables.put("clientData", clientJson);
 
             externalTaskService.complete(externalTask, variables);
-            log.info("✓ Tâche complétée");
+            log.info("✓ Tâche complétée - Client ID: {}", variables.get("clientId"));
             
         } catch (Exception e) {
             log.error("✗ Erreur: {}", e.getMessage());
@@ -156,21 +158,29 @@ public class CreditWorkflowWorkers {
             
             Double montant = (Double) externalTask.getVariable("montant");
             Integer duree = (Integer) externalTask.getVariable("duree");
+            
+            log.info("→ Montant: {}, Durée: {}", montant, duree);
 
             String baremeJson = webClient.get()
-                    .uri(baremeServiceUrl + "/baremes/select?montant=" + montant + "&duree=" + duree)
+                    .uri(baremeServiceUrl + "/baremes/applicables?montant=" + montant + "&duree=" + duree)
                     .retrieve()
                     .bodyToMono(String.class)
                     .block();
 
-            JsonNode baremeNode = objectMapper.readTree(baremeJson);
-            
-            Map<String, Object> variables = new HashMap<>();
-            variables.put("baremeId", baremeNode.get("reference").asText());
-            variables.put("tauxNominal", baremeNode.get("tauxNominal").asDouble());
+            // Parser la réponse comme un tableau
+            JsonNode baremeArray = objectMapper.readTree(baremeJson);
+            if (baremeArray.isArray() && baremeArray.size() > 0) {
+                JsonNode baremeNode = baremeArray.get(0); // Premier barème
+                
+                Map<String, Object> variables = new HashMap<>();
+                variables.put("baremeId", baremeNode.get("id").asText());
+                variables.put("tauxNominal", baremeNode.get("tauxNominal").asDouble());
 
-            externalTaskService.complete(externalTask, variables);
-            log.info("✓ Tâche complétée");
+                externalTaskService.complete(externalTask, variables);
+                log.info("✓ Tâche complétée - Barème: {}", variables.get("baremeId"));
+            } else {
+                throw new RuntimeException("Aucun barème disponible");
+            }
             
         } catch (Exception e) {
             log.error("✗ Erreur: {}", e.getMessage());
@@ -187,15 +197,11 @@ public class CreditWorkflowWorkers {
             String clientId = (String) externalTask.getVariable("clientId");
             Double montant = (Double) externalTask.getVariable("montant");
             Integer duree = (Integer) externalTask.getVariable("duree");
-            String baremeId = (String) externalTask.getVariable("baremeId");
-            Double tauxNominal = (Double) externalTask.getVariable("tauxNominal");
 
             Map<String, Object> dossierRequest = new HashMap<>();
-            dossierRequest.put("referenceClient", clientId);
-            dossierRequest.put("montantCredit", montant);
-            dossierRequest.put("dureeCredit", duree);
-            dossierRequest.put("referenceBareme", baremeId);
-            dossierRequest.put("tauxNominal", tauxNominal);
+            dossierRequest.put("clientId", clientId);
+            dossierRequest.put("montant", montant);
+            dossierRequest.put("duree", duree);
 
             String dossierJson = webClient.post()
                     .uri(dossierServiceUrl + "/dossiers")
@@ -207,11 +213,11 @@ public class CreditWorkflowWorkers {
             JsonNode dossierNode = objectMapper.readTree(dossierJson);
             
             Map<String, Object> variables = new HashMap<>();
-            variables.put("dossierId", dossierNode.get("reference").asText());
+            variables.put("dossierId", dossierNode.get("id").asText());
             variables.put("mensualite", dossierNode.get("mensualite").asDouble());
 
             externalTaskService.complete(externalTask, variables);
-            log.info("✓ Tâche complétée");
+            log.info("✓ Tâche complétée - Dossier: {}", variables.get("dossierId"));
             
         } catch (Exception e) {
             log.error("✗ Erreur: {}", e.getMessage());
@@ -228,19 +234,19 @@ public class CreditWorkflowWorkers {
             String cin = (String) externalTask.getVariable("clientId");
 
             String response = webClient.get()
-                    .uri(blacklistServiceUrl + "/blacklist/check/" + cin)
+                    .uri(blacklistServiceUrl + "/blacklist/" + cin)
                     .retrieve()
                     .bodyToMono(String.class)
                     .block();
 
             JsonNode responseNode = objectMapper.readTree(response);
-            boolean inBlacklist = responseNode.get("inBlacklist").asBoolean();
+            boolean inBlacklist = responseNode.get("blocked").asBoolean();
             
             Map<String, Object> variables = new HashMap<>();
             variables.put("inBlacklist", inBlacklist);
 
             externalTaskService.complete(externalTask, variables);
-            log.info("✓ Tâche complétée");
+            log.info("✓ Tâche complétée - En blacklist: {}", inBlacklist);
             
         } catch (Exception e) {
             log.error("✗ Erreur: {}", e.getMessage());
@@ -257,12 +263,13 @@ public class CreditWorkflowWorkers {
             String dossierId = (String) externalTask.getVariable("dossierId");
 
             Map<String, Object> scoreRequest = new HashMap<>();
-            scoreRequest.put("referenceDossier", dossierId);
-            scoreRequest.put("score", 0);
-            scoreRequest.put("evaluation", "ROUGE");
+            scoreRequest.put("dossierId", dossierId);
+            scoreRequest.put("clientId", externalTask.getVariable("clientId"));
+            scoreRequest.put("salaire", 0);
+            scoreRequest.put("mensualite", 0);
 
             webClient.post()
-                    .uri(scoringServiceUrl + "/scores")
+                    .uri(scoringServiceUrl + "/scoring/calc")
                     .bodyValue(scoreRequest)
                     .retrieve()
                     .bodyToMono(String.class)
@@ -289,17 +296,16 @@ public class CreditWorkflowWorkers {
             
             String dossierId = (String) externalTask.getVariable("dossierId");
             Double salaire = (Double) externalTask.getVariable("salaire");
-            String typeContrat = (String) externalTask.getVariable("typeContrat");
             Double mensualite = (Double) externalTask.getVariable("mensualite");
 
             Map<String, Object> scoreRequest = new HashMap<>();
-            scoreRequest.put("referenceDossier", dossierId);
+            scoreRequest.put("dossierId", dossierId);
+            scoreRequest.put("clientId", externalTask.getVariable("clientId"));
             scoreRequest.put("salaire", salaire);
-            scoreRequest.put("typeContrat", typeContrat);
             scoreRequest.put("mensualite", mensualite);
 
             String scoreJson = webClient.post()
-                    .uri(scoringServiceUrl + "/scores/calculate")
+                    .uri(scoringServiceUrl + "/scoring/calc")
                     .bodyValue(scoreRequest)
                     .retrieve()
                     .bodyToMono(String.class)
@@ -312,7 +318,7 @@ public class CreditWorkflowWorkers {
             variables.put("evaluation", scoreNode.get("evaluation").asText());
 
             externalTaskService.complete(externalTask, variables);
-            log.info("✓ Tâche complétée");
+            log.info("✓ Tâche complétée - Score: {}", variables.get("score"));
             
         } catch (Exception e) {
             log.error("✗ Erreur: {}", e.getMessage());
@@ -330,8 +336,9 @@ public class CreditWorkflowWorkers {
             String evaluation = (String) externalTask.getVariable("evaluation");
 
             Map<String, Object> decisionRequest = new HashMap<>();
-            decisionRequest.put("referenceDemande", dossierId);
+            decisionRequest.put("dossierId", dossierId);
             decisionRequest.put("evaluation", evaluation);
+            decisionRequest.put("motif", evaluation.equals("VERT") ? "Score suffisant" : "Score insuffisant");
 
             String decisionJson = webClient.post()
                     .uri(decisionServiceUrl + "/decisions")
@@ -343,10 +350,10 @@ public class CreditWorkflowWorkers {
             JsonNode decisionNode = objectMapper.readTree(decisionJson);
             
             Map<String, Object> variables = new HashMap<>();
-            variables.put("statutDecision", decisionNode.get("statutDecision").asText());
+            variables.put("statutDecision", decisionNode.get("statut").asText());
 
             externalTaskService.complete(externalTask, variables);
-            log.info("✓ Décision: {}", decisionNode.get("statutDecision").asText());
+            log.info("✓ Décision: {}", decisionNode.get("statut").asText());
             
         } catch (Exception e) {
             log.error("✗ Erreur: {}", e.getMessage());

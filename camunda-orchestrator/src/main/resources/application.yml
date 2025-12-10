@@ -16,7 +16,7 @@ camunda:
 # URLs des 6 microservices
 services:
   client-service:
-    url: http://client-service:8080
+    url: http://client-service:8081
   bareme-service:
     url: http://bareme-service:8082
   dossier-service:
@@ -24,7 +24,7 @@ services:
   blacklist-service:
     url: http://blacklist-service:8084
   scoring-service:
-    url: http://scoring-service:8080
+    url: http://scoring-service:8085
   decision-service:
     url: http://decision-service:8086
 
