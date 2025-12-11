@@ -10,8 +10,6 @@
     targetNamespace="http://bpmn.io/schema/bpmn"
 >
 
-
-  
   <bpmn:process id="CreditProcess" name="Processus Octroi de Crédit" isExecutable="true" camunda:historyTimeToLive="180">
     
     <!-- Event Start -->
@@ -122,42 +120,151 @@
     
   </bpmn:process>
   
-  <!-- Diagram (positioning visuel) -->
+  <!-- ✅ AJOUT: Diagramme complet avec positions et lignes -->
   <bpmndi:BPMNDiagram id="BPMNDiagram_1">
     <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="CreditProcess">
+      
+      <!-- Start Event -->
       <bpmndi:BPMNShape id="_BPMNShape_StartEvent" bpmnElement="StartEvent">
         <dc:Bounds x="152" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="158" y="145" width="25" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      
+      <!-- Task 1 -->
       <bpmndi:BPMNShape id="Task_GetOrCreateClient_di" bpmnElement="Task_GetOrCreateClient">
         <dc:Bounds x="240" y="80" width="100" height="80" />
       </bpmndi:BPMNShape>
+      
+      <!-- Task 2 -->
       <bpmndi:BPMNShape id="Task_SelectBareme_di" bpmnElement="Task_SelectBareme">
         <dc:Bounds x="390" y="80" width="100" height="80" />
       </bpmndi:BPMNShape>
+      
+      <!-- Task 3 -->
       <bpmndi:BPMNShape id="Task_CreateDossier_di" bpmnElement="Task_CreateDossier">
         <dc:Bounds x="540" y="80" width="100" height="80" />
       </bpmndi:BPMNShape>
+      
+      <!-- Task 4 -->
       <bpmndi:BPMNShape id="Task_CheckBlacklist_di" bpmnElement="Task_CheckBlacklist">
         <dc:Bounds x="690" y="80" width="100" height="80" />
       </bpmndi:BPMNShape>
+      
+      <!-- Gateway Blacklist -->
       <bpmndi:BPMNShape id="Gateway_Blacklist_di" bpmnElement="Gateway_Blacklist" isMarkerVisible="true">
         <dc:Bounds x="840" y="95" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="825" y="65" width="80" height="27" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      
+      <!-- Task 5a -->
       <bpmndi:BPMNShape id="Task_ScoreZero_di" bpmnElement="Task_ScoreZero">
         <dc:Bounds x="940" y="30" width="100" height="80" />
       </bpmndi:BPMNShape>
+      
+      <!-- Task 5b -->
       <bpmndi:BPMNShape id="Task_CalculateScore_di" bpmnElement="Task_CalculateScore">
         <dc:Bounds x="940" y="150" width="100" height="80" />
       </bpmndi:BPMNShape>
+      
+      <!-- Gateway Merge -->
       <bpmndi:BPMNShape id="Gateway_Merge_di" bpmnElement="Gateway_Merge" isMarkerVisible="true">
         <dc:Bounds x="1090" y="95" width="50" height="50" />
       </bpmndi:BPMNShape>
+      
+      <!-- Task 6 -->
       <bpmndi:BPMNShape id="Task_MakeDecision_di" bpmnElement="Task_MakeDecision">
         <dc:Bounds x="1190" y="80" width="100" height="80" />
       </bpmndi:BPMNShape>
+      
+      <!-- End Event -->
       <bpmndi:BPMNShape id="EndEvent_di" bpmnElement="EndEvent">
         <dc:Bounds x="1340" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1350" y="145" width="16" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
+      
+      <!-- ✅ EDGES (Lignes de connexion) -->
+      
+      <!-- Start → Task 1 -->
+      <bpmndi:BPMNEdge id="Flow_to_client_di" bpmnElement="Flow_to_client">
+        <di:waypoint x="188" y="120" />
+        <di:waypoint x="240" y="120" />
+      </bpmndi:BPMNEdge>
+      
+      <!-- Task 1 → Task 2 -->
+      <bpmndi:BPMNEdge id="Flow_to_bareme_di" bpmnElement="Flow_to_bareme">
+        <di:waypoint x="340" y="120" />
+        <di:waypoint x="390" y="120" />
+      </bpmndi:BPMNEdge>
+      
+      <!-- Task 2 → Task 3 -->
+      <bpmndi:BPMNEdge id="Flow_to_dossier_di" bpmnElement="Flow_to_dossier">
+        <di:waypoint x="490" y="120" />
+        <di:waypoint x="540" y="120" />
+      </bpmndi:BPMNEdge>
+      
+      <!-- Task 3 → Task 4 -->
+      <bpmndi:BPMNEdge id="Flow_to_blacklist_di" bpmnElement="Flow_to_blacklist">
+        <di:waypoint x="640" y="120" />
+        <di:waypoint x="690" y="120" />
+      </bpmndi:BPMNEdge>
+      
+      <!-- Task 4 → Gateway -->
+      <bpmndi:BPMNEdge id="Flow_to_gateway_di" bpmnElement="Flow_to_gateway">
+        <di:waypoint x="790" y="120" />
+        <di:waypoint x="840" y="120" />
+      </bpmndi:BPMNEdge>
+      
+      <!-- Gateway → Task 5a (Oui) -->
+      <bpmndi:BPMNEdge id="Flow_in_blacklist_di" bpmnElement="Flow_in_blacklist">
+        <di:waypoint x="865" y="95" />
+        <di:waypoint x="865" y="70" />
+        <di:waypoint x="940" y="70" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="873" y="53" width="19" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      
+      <!-- Gateway → Task 5b (Non) -->
+      <bpmndi:BPMNEdge id="Flow_not_in_blacklist_di" bpmnElement="Flow_not_in_blacklist">
+        <di:waypoint x="865" y="145" />
+        <di:waypoint x="865" y="190" />
+        <di:waypoint x="940" y="190" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="872" y="193" width="21" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      
+      <!-- Task 5a → Merge -->
+      <bpmndi:BPMNEdge id="Flow_to_decision_from_zero_di" bpmnElement="Flow_to_decision_from_zero">
+        <di:waypoint x="1040" y="70" />
+        <di:waypoint x="1115" y="70" />
+        <di:waypoint x="1115" y="95" />
+      </bpmndi:BPMNEdge>
+      
+      <!-- Task 5b → Merge -->
+      <bpmndi:BPMNEdge id="Flow_to_merge_di" bpmnElement="Flow_to_merge">
+        <di:waypoint x="1040" y="190" />
+        <di:waypoint x="1115" y="190" />
+        <di:waypoint x="1115" y="145" />
+      </bpmndi:BPMNEdge>
+      
+      <!-- Merge → Task 6 -->
+      <bpmndi:BPMNEdge id="Flow_to_decision_di" bpmnElement="Flow_to_decision">
+        <di:waypoint x="1140" y="120" />
+        <di:waypoint x="1190" y="120" />
+      </bpmndi:BPMNEdge>
+      
+      <!-- Task 6 → End -->
+      <bpmndi:BPMNEdge id="Flow_to_end_di" bpmnElement="Flow_to_end">
+        <di:waypoint x="1290" y="120" />
+        <di:waypoint x="1340" y="120" />
+      </bpmndi:BPMNEdge>
       
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

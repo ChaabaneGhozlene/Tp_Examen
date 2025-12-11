@@ -18,6 +18,8 @@ services:
     container_name: camunda
     ports:
       - "8088:8080"
+    environment:
+      - CAMUNDA_BPM_HISTORY_LEVEL=full  # ✅ AJOUTER CETTE LIGNE
     volumes:
       - ./bpmn:/camunda/configuration/resources
     networks:

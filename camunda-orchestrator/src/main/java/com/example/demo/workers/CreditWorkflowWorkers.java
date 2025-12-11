@@ -104,7 +104,8 @@ public class CreditWorkflowWorkers {
     private void handleGetOrCreateClient(ExternalTask externalTask, ExternalTaskService externalTaskService) {
         try {
             log.info("WORKER 1: Récupérer/Créer Client");
-            
+                    Thread.sleep(10000); // ✅ TEMPORAIRE pour voir l'instance dans Cockpit
+
             // Essayer plusieurs noms de variables possibles
             String cin = null;
             Map<String, Object> allVars = externalTask.getAllVariables();
@@ -155,7 +156,7 @@ public class CreditWorkflowWorkers {
     private void handleSelectBareme(ExternalTask externalTask, ExternalTaskService externalTaskService) {
         try {
             log.info("WORKER 2: Sélectionner Barème");
-            
+            Thread.sleep(10000); //
             Double montant = (Double) externalTask.getVariable("montant");
             Integer duree = (Integer) externalTask.getVariable("duree");
             
@@ -193,7 +194,7 @@ public class CreditWorkflowWorkers {
     private void handleCreateDossier(ExternalTask externalTask, ExternalTaskService externalTaskService) {
         try {
             log.info("WORKER 3: Créer Dossier");
-            
+            Thread.sleep(10000); //
             String clientId = (String) externalTask.getVariable("clientId");
             Double montant = (Double) externalTask.getVariable("montant");
             Integer duree = (Integer) externalTask.getVariable("duree");
@@ -230,8 +231,10 @@ public class CreditWorkflowWorkers {
     private void handleCheckBlacklist(ExternalTask externalTask, ExternalTaskService externalTaskService) {
         try {
             log.info("WORKER 4: Vérifier Blacklist");
+            Thread.sleep(10000); //
             
             String cin = (String) externalTask.getVariable("clientId");
+            log.info("→ CIN à vérifier: {}", cin);
 
             String response = webClient.get()
                     .uri(blacklistServiceUrl + "/blacklist/" + cin)
@@ -259,6 +262,7 @@ public class CreditWorkflowWorkers {
     private void handleScoreZero(ExternalTask externalTask, ExternalTaskService externalTaskService) {
         try {
             log.info("WORKER 5a: Score Zéro");
+            Thread.sleep(10000); //
             
             String dossierId = (String) externalTask.getVariable("dossierId");
 
@@ -283,6 +287,11 @@ public class CreditWorkflowWorkers {
             log.info("✓ Tâche complétée");
             
         } catch (Exception e) {
+
+
+
+    
+
             log.error("✗ Erreur: {}", e.getMessage());
             externalTaskService.handleFailure(externalTask, 
                 "Erreur score: " + e.getMessage(), 
@@ -297,6 +306,7 @@ public class CreditWorkflowWorkers {
             String dossierId = (String) externalTask.getVariable("dossierId");
             Double salaire = (Double) externalTask.getVariable("salaire");
             Double mensualite = (Double) externalTask.getVariable("mensualite");
+            Thread.sleep(10000); //
 
             Map<String, Object> scoreRequest = new HashMap<>();
             scoreRequest.put("dossierId", dossierId);
@@ -331,6 +341,7 @@ public class CreditWorkflowWorkers {
     private void handleMakeDecision(ExternalTask externalTask, ExternalTaskService externalTaskService) {
         try {
             log.info("WORKER 6: Prendre Décision");
+            Thread.sleep(10000); //
             
             String dossierId = (String) externalTask.getVariable("dossierId");
             String evaluation = (String) externalTask.getVariable("evaluation");
